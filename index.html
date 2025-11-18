@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GiftedTech — Single File Movie App</title>
+  <style>
+    :root{
+      --bg1:#0f1724; --bg2:#071026; --accent:#4cc9f0; --muted:#9aa4b2;
+      --card: rgba(255,255,255,0.03);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh;
+      background: linear-gradient(180deg,var(--bg1),var(--bg2));
+      color:#e6eef6;
+      -webkit-font-smoothing:antialiased;
+      padding:18px;
+      display:flex; flex-direction:column; gap:18px;
+    }
+
+    .app{
+      max-width:1200px; margin:0 auto; width:100%;
+    }
+
+    header{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
+    .brand{display:flex; gap:12px; align-items:center}
+    .logo{
+      width:52px; height:52px; border-radius:10px;
+      background:linear-gradient(135deg,#4361ee,var(--accent)); display:flex; align-items:center; justify-content:center;
+      font-weight:700; color:#fff; box-shadow:0 8px 24px rgba(67,97,238,0.15);
+    }
+    h1{font-size:1.25rem; margin:0}
+    p.lead{margin:0; color:var(--muted)}
+
+    /* Search */
+    .searchbar{display:flex; gap:8px; margin-top:6px; width:100%}
+    input.search{
+      flex:1; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.06);
+      background:transparent; color:inherit; outline:none;
+    }
+    button.primary{
+      background:linear-gradient(90deg,#4361ee,var(--accent)); border:none; color:#fff; padding:10px 14px; border-radius:10px; cursor:pointer;
+      box-shadow:0 6px 18px rgba(67,97,238,0.12);
+    }
+
+    /* layout */
+    main{display:grid; grid-template-columns: 1fr 420px; gap:18px; margin-top:18px}
+    @media (max-width:980px){ main{grid-template-columns:1fr} .rightcol{order:2} .leftcol{order:1} }
+
+    /* left = browse results */
+    .search-controls{display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap}
+    .chip{padding:8px 10px; background:var(--card); border-radius:999px; color:var(--muted); font-size:0.9rem}
+    .results{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px}
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      padding:10px; border-radius:10px; display:flex; gap:10px; cursor:pointer; transition:transform .16s;
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .card:hover{transform:translateY(-6px)}
+    .poster{width:110px; min-width:110px; height:160px; border-radius:8px; background:#0a0a0a; object-fit:cover}
+    .meta{flex:1; display:flex; flex-direction:column; gap:6px}
+    .meta h3{font-size:1rem; margin:0}
+    .meta p{margin:0; color:var(--muted); font-size:0.9rem}
+    .small{font-size:0.85rem; color:var(--muted)}
+
+    /* right = player and details */
+    .rightcol{display:flex; flex-direction:column; gap:12px}
+    .player-card{background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.3)); border-radius:10px; padding:12px}
+    video{width:100%; border-radius:8px; background:#000; max-height:60vh}
+    .controls{display:flex; gap:8px; align-items:center; justify-content:space-between; margin-top:8px; flex-wrap:wrap}
+    .select, .btn{padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.04); color:inherit}
+    .btn.secondary{background:transparent; border:1px solid rgba(255,255,255,0.06)}
+    .sources{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+    .src{padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.02); cursor:pointer}
+    .src.active{outline:2px solid rgba(76,201,240,0.18); box-shadow:0 6px 16px rgba(76,201,240,0.04)}
+    .subtitle-list{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+    .sub{padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.02); cursor:pointer; font-size:0.9rem}
+    .sub.active{background:linear-gradient(90deg,#4361ee,var(--accent)); color:#fff}
+
+    .info{background:var(--card); padding:12px; border-radius:10px}
+    .info h3{margin:0 0 8px 0}
+    .info p{margin:0 0 8px 0; color:var(--muted)}
+
+    footer{color:var(--muted); font-size:0.9rem; text-align:center; padding-top:8px}
+    a.link{color:var(--accent); text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">G</div>
+        <div>
+          <h1>Gifted Movies — Player</h1>
+          <p class="lead">Search GiftedTech and stream straight from sources (360/480/720/1080) — single file app</p>
+        </div>
+      </div>
+
+      <div style="min-width:260px;">
+        <div style="display:flex; gap:8px;">
+          <input id="q" class="search" placeholder="Search movies, e.g. 'Avengers'">
+          <button id="searchBtn" class="primary">Search</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="leftcol">
+        <div class="search-controls">
+          <div class="chip">Source: GiftedTech</div>
+          <div class="chip" id="resultsCount">No results yet</div>
+          <div style="flex:1"></div>
+          <button class="btn secondary" id="popularBtn">Trending</button>
+        </div>
+
+        <div class="results" id="results"></div>
+      </section>
+
+      <aside class="rightcol">
+        <div class="player-card">
+          <video id="player" controls preload="metadata">
+            <source id="playerSource" src="" type="video/mp4">
+            Your browser doesn't support video.
+          </video>
+
+          <div class="controls">
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="qualitySelect" class="select">
+                <option value="">Select quality</option>
+              </select>
+              <select id="subtitleSelect" class="select">
+                <option value="">Subtitles (none)</option>
+              </select>
+              <button id="togglePip" class="btn">PIP</button>
+            </div>
+
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button id="openSource" class="btn">Open Source</button>
+              <a id="downloadBtn" class="btn" download>Download</a>
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <div class="small">Quick sources:</div>
+            <div class="sources" id="quickSources"></div>
+
+            <div style="margin-top:8px" class="small">Available subtitles:</div>
+            <div class="subtitle-list" id="quickSubs"></div>
+          </div>
+        </div>
+
+        <div class="info" id="infoBox">
+          <h3>No movie selected</h3>
+          <p class="small">Click a movie on the left to see details, sources and play it.</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer>Uses GiftedTech public API endpoints: <span style="color:var(--muted)">/api/search /api/info /api/sources</span> — Powered by GiftedTech. View API docs: <a class="link" target="_blank" href="https://movieapi.giftedtech.co.ke/">movieapi.giftedtech.co.ke</a>. </footer>
+  </div>
+
+<script>
+/*
+ Single-file GiftedTech movie browser + player
+ - Uses public endpoints:
+   GET /api/search/{query}
+   GET /api/info/{id}
+   GET /api/sources/{id}
+ See: https://movieapi.giftedtech.co.ke/  (public docs)
+*/
+
+const API_BASE = 'https://movieapi.giftedtech.co.ke/api';
+const resultsEl = document.getElementById('results');
+const resultsCount = document.getElementById('resultsCount');
+const qInput = document.getElementById('q');
+const searchBtn = document.getElementById('searchBtn');
+const popularBtn = document.getElementById('popularBtn');
+
+const player = document.getElementById('player');
+const playerSource = document.getElementById('playerSource');
+const qualitySelect = document.getElementById('qualitySelect');
+const subtitleSelect = document.getElementById('subtitleSelect');
+const openSource = document.getElementById('openSource');
+const downloadBtn = document.getElementById('downloadBtn');
+const quickSources = document.getElementById('quickSources');
+const quickSubs = document.getElementById('quickSubs');
+const infoBox = document.getElementById('infoBox');
+
+let currentMovie = null;
+let currentSources = [];
+let currentSubtitles = [];
+
+/* Helpers */
+function bytesTo(size){
+  if(!size) return '—';
+  const b = parseInt(size,10);
+  if(isNaN(b)) return size;
+  if(b < 1024) return b + ' B';
+  if(b < 1024**2) return (b/1024).toFixed(1) + ' KB';
+  if(b < 1024**3) return (b/1024**2).toFixed(2) + ' MB';
+  return (b/1024**3).toFixed(2) + ' GB';
+}
+
+function el(tag, attrs={}, children=[]){
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v])=>{
+    if(k==='class') e.className=v;
+    else if(k==='html') e.innerHTML=v;
+    else if(k==='text') e.textContent=v;
+    else e.setAttribute(k,v);
+  });
+  (Array.isArray(children)?children:[children]).forEach(c=>{ if(!c) return; if(typeof c === 'string') e.appendChild(document.createTextNode(c)); else e.appendChild(c); });
+  return e;
+}
+
+function setInfo(subject){
+  currentMovie = subject;
+  infoBox.innerHTML = '';
+  const title = el('h3', {text: subject.title || 'Untitled'});
+  const meta = el('p', {html: `<strong>Release:</strong> ${subject.releaseDate || 'unknown'} • <strong>Duration:</strong> ${subject.duration? (subject.duration/60).toFixed(0)+' min' : '—' }`});
+  const desc = el('p', {text: subject.description || subject.postTitle || 'No description available', class:''});
+  const cover = el('img', {src: subject.cover?.url || subject.thumbnail || '', style:'width:100%; max-height:260px; object-fit:cover; border-radius:8px; margin-top:10px;'});
+
+  infoBox.appendChild(title);
+  infoBox.appendChild(meta);
+  infoBox.appendChild(desc);
+  if(cover.src) infoBox.appendChild(cover);
+
+  // subtitle hint
+  const subsHint = el('p',{html:`<strong>Available subtitles:</strong> ${subject.subtitles || 'None'}`});
+  infoBox.appendChild(subsHint);
+}
+
+/* Render search results */
+function renderResults(items){
+  resultsEl.innerHTML = '';
+  if(!items || items.length === 0){
+    resultsCount.textContent = 'No results';
+    resultsEl.appendChild(el('div',{text:'No movies found. Try another query.'}));
+    return;
+  }
+  resultsCount.textContent = `${items.length} results`;
+  items.forEach(it=>{
+    const card = el('div',{class:'card'});
+    const img = el('img',{class:'poster', src: it.cover?.url || it.thumbnail || ''});
+    const meta = el('div',{class:'meta'});
+    const h = el('h3',{text: it.title});
+    const g = el('p',{text: `${it.countryName || ''} • ${it.imdbRatingValue? ('★ ' + it.imdbRatingValue) : ''}`});
+    const genres = el('p',{class:'small', text: (it.genre || '').slice(0,90)});
+    meta.appendChild(h); meta.appendChild(g); meta.appendChild(genres);
+    card.appendChild(img); card.appendChild(meta);
+
+    card.addEventListener('click', ()=> selectMovie(it.subjectId || it.subjectId || it.detailPath || it.subjectId || it.subjectId));
+    resultsEl.appendChild(card);
+  });
+}
+
+/* Core API calls */
+async function apiSearch(query){
+  if(!query) return null;
+  const safeQ = encodeURIComponent(query.trim());
+  const url = `${API_BASE}/search/${safeQ}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('Search failed');
+  return r.json();
+}
+
+async function apiInfo(id){
+  const url = `${API_BASE}/info/${id}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('Info failed');
+  return r.json();
+}
+
+async function apiSources(id, season, episode){
+  let url = `${API_BASE}/sources/${id}`;
+  if(season) url += `?season=${season}`;
+  if(episode) url += `${season?'&':'?'}episode=${episode}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('Sources failed');
+  return r.json();
+}
+
+/* Event flows */
+searchBtn.addEventListener('click', async ()=>{
+  const q = qInput.value.trim();
+  if(!q){ alert('Type a movie title to search'); qInput.focus(); return; }
+  try{
+    resultsEl.innerHTML = el('div',{text:'Loading...'}).outerHTML;
+    const data = await apiSearch(q);
+    // docs: structure results.items
+    const items = (data?.results?.items) || [];
+    renderResults(items);
+  }catch(err){
+    console.error(err);
+    resultsEl.innerHTML = '<div>Error searching — check console</div>';
+  }
+});
+
+popularBtn.addEventListener('click', async ()=>{
+  // Gifted docs don't require a dedicated trending endpoint in all installs,
+  // but many deployments support /api/search/trending or similar.
+  // We'll try a simple 'trending' search and fall back to 'popular' if needed.
+  const tryKeys = ['trending','popular','top'];
+  resultsEl.innerHTML = '<div>Loading...</div>';
+  for(const k of tryKeys){
+    try{
+      const data = await apiSearch(k);
+      const items = (data?.results?.items) || [];
+      if(items.length){
+        renderResults(items);
+        return;
+      }
+    }catch(e){}
+  }
+  resultsEl.innerHTML = '<div>No trending results found.</div>';
+});
+
+/* Movie selected - get info and sources then populate player */
+async function selectMovie(movieId){
+  if(!movieId){ alert('No movie id'); return; }
+  try{
+    // show loading
+    infoBox.innerHTML = '<h3>Loading...</h3>';
+    currentSources = []; currentSubtitles = [];
+    qualitySelect.innerHTML = '<option value="">Select quality</option>';
+    subtitleSelect.innerHTML = '<option value="">Subtitles (none)</option>';
+    quickSources.innerHTML = '';
+    quickSubs.innerHTML = '';
+    downloadBtn.removeAttribute('href');
+    openSource.href = '#';
+
+    const info = await apiInfo(movieId);
+    const subject = info?.results?.subject || info?.results;
+    setInfo(subject);
+
+    // fetch sources
+    const srcResp = await apiSources(movieId);
+    const sources = srcResp?.results || [];
+    // Accept results array or object
+    currentSources = Array.isArray(sources) ? sources : (sources.source ? [sources] : []);
+    // Some implementations include subtitles in the sources result
+    currentSubtitles = srcResp?.subtitles || subject?.subtitlesList || [];
+
+    // Populate quick sources
+    quickSources.innerHTML = '';
+    currentSources.forEach((s, i)=>{
+      const k = s.quality || (`${s.resolution||'auto'}`);
+      const btn = el('div',{class:'src', text: k});
+      btn.addEventListener('click', ()=> playSourceByIndex(i));
+      quickSources.appendChild(btn);
+    });
+
+    // Populate subtitles if present (could be string or array)
+    quickSubs.innerHTML = '';
+    // if subtitles come as comma string in subject.subtitles, convert them
+    if(typeof subject?.subtitles === 'string' && !currentSubtitles.length){
+      const list = subject.subtitles.split(',').map(x=>x.trim()).filter(Boolean);
+      currentSubtitles = list.map((lan, idx)=>({id:'s'+idx, lanName:lan, url:''}));
+    }
+    // If currentSubtitles is a map with lan/url objects, use them
+    if(Array.isArray(currentSubtitles) && currentSubtitles.length){
+      currentSubtitles.forEach((sub, i)=>{
+        const name = sub.lanName || sub.lan || sub.label || sub;
+        const elSub = document.createElement('div');
+        elSub.className = 'sub';
+        elSub.textContent = name;
+        elSub.addEventListener('click', ()=> setSubtitle(sub));
+        quickSubs.appendChild(elSub);
+
+        // Also populate subtitleSelect
+        const opt = document.createElement('option');
+        opt.value = sub.url || '';
+        opt.textContent = name;
+        subtitleSelect.appendChild(opt);
+      });
+    }
+
+    // Populate qualitySelect & first playable source
+    qualitySelect.innerHTML = '<option value="">Select quality</option>';
+    currentSources.forEach((s,i)=>{
+      // some API variants return "download_url" instead of stream_url; pick whichever looks playable.
+      const stream = s.stream_url || s.download_url || s.url || s.file || '';
+      const text = `${s.quality || s.resolution || 'auto'} ${s.format?('• '+s.format):''} • ${bytesTo(s.size)}`;
+      const opt = document.createElement('option');
+      opt.value = stream;
+      opt.textContent = text;
+      qualitySelect.appendChild(opt);
+    });
+
+    // Auto-play best available (prefer highest resolution)
+    let pref = null;
+    // try to choose highest numeric quality (1080,720...)
+    const sorted = currentSources.slice().sort((a,b)=>{
+      const aa = parseInt(a.quality) || parseInt(a.resolution) || 0;
+      const bb = parseInt(b.quality) || parseInt(b.resolution) || 0;
+      return bb - aa;
+    });
+    if(sorted.length){
+      pref = sorted[0].stream_url || sorted[0].download_url || sorted[0].url || '';
+    } else {
+      pref = '';
+    }
+    if(pref){
+      setPlayerSource(pref);
+      // mark active quick source button
+      Array.from(quickSources.children).forEach((c, idx)=> c.classList.toggle('active', sorted[0] && currentSources.indexOf(sorted[0])===idx));
+    }
+
+    // attach download/open buttons
+    openSource.onclick = ()=> { if(pref) window.open(pref,'_blank'); };
+    downloadBtn.href = pref || '';
+    downloadBtn.setAttribute('download', subject.title ? `${subject.title}.mp4` : 'movie.mp4');
+
+    // wire quality select change
+    qualitySelect.onchange = ()=> {
+      if(qualitySelect.value) setPlayerSource(qualitySelect.value);
+    };
+
+    subtitleSelect.onchange = ()=> {
+      if(!subtitleSelect.value){
+        removeTracks();
+      } else {
+        addTrack(subtitleSelect.value, subtitleSelect.selectedOptions[0].text);
+      }
+    };
+
+  }catch(err){
+    console.error(err);
+    infoBox.innerHTML = '<h3>Error loading movie</h3><p class="small">See console for details</p>';
+  }
+}
+
+/* Play a source by index (from currentSources) */
+function playSourceByIndex(i){
+  const s = currentSources[i];
+  const url = s?.stream_url || s?.download_url || s?.url || '';
+  if(!url){ alert('No playable url'); return; }
+  setPlayerSource(url);
+  // update quality select if possible
+  qualitySelect.value = url;
+  // highlight selected quick source
+  Array.from(quickSources.children).forEach((c, idx)=> c.classList.toggle('active', idx===i));
+  downloadBtn.href = url;
+}
+
+/* Set the player src and play */
+function setPlayerSource(url){
+  player.pause();
+  removeTracks();
+  playerSource.src = url;
+  player.load();
+  // try to autoplay
+  player.play().catch(()=>{/* autoplay might be blocked on some devices */});
+  openSource.href = url;
+  downloadBtn.href = url;
+}
+
+/* Subtitle utilities */
+function addTrack(url, label){
+  removeTracks();
+  if(!url) return;
+  try{
+    const track = document.createElement('track');
+    track.kind = 'subtitles';
+    track.label = label || 'sub';
+    // if SRT, modern browsers accept .vtt better — but many CDNs supply srt.
+    // we'll still add the track and let browser try.
+    track.src = url;
+    track.default = true;
+    player.appendChild(track);
+    // show track after some delay
+    setTimeout(()=> {
+      const t = player.querySelector('track');
+      try { t.mode = 'showing'; } catch(e) {}
+    }, 400);
+  }catch(e){ console.warn('Add track failed', e); }
+}
+function removeTracks(){
+  const tracks = player.querySelectorAll('track');
+  tracks.forEach(t=>t.remove());
+}
+function setSubtitle(sub){
+  // sub may be object with url or plain string
+  const url = sub.url || sub.file || '';
+  const name = sub.lanName || sub.lan || sub.label || sub;
+  // toggle behavior: if clicking active sub already applied, remove
+  const used = Array.from(player.querySelectorAll('track')).some(t => t.src === url);
+  if(used) removeTracks();
+  else addTrack(url, name);
+
+  // update quick subs highlighting
+  Array.from(quickSubs.children).forEach(c => c.classList.toggle('active', c.textContent === name));
+}
+
+/* pip toggle */
+document.getElementById('togglePip').addEventListener('click', async ()=>{
+  try{
+    if(document.pictureInPictureElement){
+      await document.exitPictureInPicture();
+    } else {
+      if(player.requestPictureInPicture) await player.requestPictureInPicture();
+    }
+  }catch(e){ console.warn('PIP failed', e); }
+});
+
+/* initial demo: optional seed search */
+(async function init(){
+  // show a default trending/popular list on load
+  try{
+    const data = await apiSearch('popular'); // many Gifted deployments respond to this
+    const items = (data?.results?.items) || [];
+    if(items.length) renderResults(items);
+    else resultsEl.innerHTML = '<div class="small">No default results. Search for a movie title above.</div>';
+  }catch(e){
+    resultsEl.innerHTML = '<div class="small">Start by searching a movie title above.</div>';
+  }
+})();
+
+/* keep basic keyboard usability: Enter to search */
+qInput.addEventListener('keydown', (e)=> { if(e.key==='Enter'){ searchBtn.click(); } });
+
+</script>
+</body>
+  </html> 
